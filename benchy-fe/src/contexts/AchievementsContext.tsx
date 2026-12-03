@@ -37,17 +37,17 @@ function isStreakSchemaError(error: { code?: string; message?: string }): boolea
 async function countForUser(
   table: 'benches' | 'favorites',
   userId: string
-): Promise<number> {
+): Promise<number | null> {
   const { count, error } = await supabase
     .from(table)
     .select('id', { count: 'exact', head: true })
     .eq('user_id', userId);
 
-  if (error) {
+  if (error || count === null) {
     console.error(`Error counting ${table}:`, error);
-    return 0;
+    return null;
   }
-  return count ?? 0;
+  return count;
 }
 
 export const AchievementsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -61,7 +61,7 @@ export const AchievementsProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const syncProfileCounts = useCallback(async (): Promise<UserProfile | null> => {
     if (!user) return null;
 
-    const [totalBenches, totalFavorites] = await Promise.all([
+    const [benchCount, favoriteCount] = await Promise.all([
       countForUser('benches', user.id),
       countForUser('favorites', user.id),
     ]);
@@ -103,9 +103,9 @@ export const AchievementsProvider: React.FC<{ children: React.ReactNode }> = ({ 
     }
 
     const counts = {
-      total_benches_created: totalBenches,
-      total_favorites: totalFavorites,
-      ...(messageError ? {} : { total_messages_left: messageCount ?? 0 }),
+      ...(benchCount === null ? {} : { total_benches_created: benchCount }),
+      ...(favoriteCount === null ? {} : { total_favorites: favoriteCount }),
+      ...(messageError || messageCount === null ? {} : { total_messages_left: messageCount }),
       ...(sitError
         ? {}
         : {
@@ -135,6 +135,10 @@ export const AchievementsProvider: React.FC<{ children: React.ReactNode }> = ({ 
       return created as UserProfile;
     }
 
+    if (Object.keys(counts).length === 0) {
+      return existing as UserProfile;
+    }
+
     const { data: updated, error } = await supabase
       .from('user_profiles')
       .update(counts as never)
@@ -155,6 +159,7 @@ export const AchievementsProvider: React.FC<{ children: React.ReactNode }> = ({ 
           total_messages_left: _msg,
           ...core
         } = counts;
+        if (Object.keys(core).length === 0) return existing as UserProfile;
         const { data: fallback, error: fallbackError } = await supabase
           .from('user_profiles')
           .update(core as never)
