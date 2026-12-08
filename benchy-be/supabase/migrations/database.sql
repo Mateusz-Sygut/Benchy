@@ -366,11 +366,22 @@ CREATE TABLE IF NOT EXISTS public.user_push_tokens (
     token TEXT NOT NULL,
     platform TEXT,
     locale TEXT,
+    time_zone TEXT,
     enabled BOOLEAN NOT NULL DEFAULT TRUE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     UNIQUE (user_id, provider, token)
 );
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'user_push_tokens' AND column_name = 'time_zone'
+    ) THEN
+        ALTER TABLE public.user_push_tokens ADD COLUMN time_zone TEXT;
+    END IF;
+END $$;
 
 CREATE TABLE IF NOT EXISTS public.notification_dispatches (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

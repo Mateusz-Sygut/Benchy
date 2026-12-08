@@ -428,6 +428,7 @@ export interface Database {
           token: string;
           platform: string | null;
           locale: string | null;
+          time_zone: string | null;
           enabled: boolean;
           created_at: string;
           updated_at: string;

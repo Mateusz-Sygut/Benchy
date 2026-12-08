@@ -26,10 +26,11 @@ export async function uploadProfileAvatar(
   const extension = extensionFromMime(contentType);
   const path = `${userId}/${Date.now()}.${extension}`;
 
-  const body = await new File(localUri).arrayBuffer();
-  if (body.byteLength === 0) {
+  const bytes = await new File(localUri).bytes();
+  if (bytes.byteLength === 0) {
     throw new Error('Avatar file is empty');
   }
+  const body = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
 
   const { error: uploadError } = await supabase.storage.from(AVATAR_BUCKET).upload(path, body, {
     contentType,

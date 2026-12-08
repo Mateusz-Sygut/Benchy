@@ -671,7 +671,13 @@
         "Intriguing places can be waiting around every corner. How about a walk to discover a few of them?",
         "Meditation can take many forms. Wonder at a beautiful view while sitting on a bench is one of them.",
         "Why sit at home when you can sit out in the fresh air?",
-        "Your favorite places can hide many stories. Any passer-by might have left something there. Time to find it."
+        "Your favorite places can hide many stories. Any passer-by might have left something there. Time to find it.",
+        "The best ideas usually come when we are in no hurry. Look for a place where they are worth waiting for.",
+        "Even an ordinary bench can be a viewpoint, if you sit there in the right frame of mind. See what is waiting nearby.",
+        "A walk is not only about reaching the goal. Sometimes the goal is a moment of rest along the way. Maybe it is time for a stop?",
+        "There is probably more going on outside the window than it seems. Step out, sit down, and see what you miss day to day.",
+        "Every little bench has already seen many sunrises and sunsets. Time to see one from its point of view.",
+        "Every day with the app is a chance to find a place worth remembering. What will you find today?"
       ]
     },
     "message": {
@@ -679,12 +685,21 @@
       "bodies": [
         "Everyone can see the world differently. Sit down and describe what you see, so others can notice it too.",
         "You may never meet, but you can still pass something precious along. Sit down and leave a message for those who come after us.",
-        "Endless scrolling will not add much. You can use your phone instead to tell others what you think. Who knows, your message might change someone’s day."
+        "Endless scrolling will not add much. You can use your phone instead to tell others what you think. Who knows, your message might change someone’s day.",
+        "Someone will one day sit exactly where you are sitting today. What could you pass on to that person?",
+        "What you notice can be a discovery for someone else. Describe the place as you see it, and help others come to love it.",
+        "Expressing yourself matters. Do not keep in what you have to pass on to others."
       ]
     },
     "streak": {
       "title": "Your streak",
-      "body": "We have not seen each other in a while. Do not forget to log in each day to keep your streak."
+      "bodies": [
+        "We have not seen each other in a while. Do not forget to log in each day to keep your streak.",
+        "Your streak is waiting for you. Log in today, before the bench has time to miss you.",
+        "Your streak grows with every day, and so do you. Log in and add another point.",
+        "Even if you cannot go for a walk today, you can look in and see what is new nearby. A streak will not keep itself.",
+        "Benches like regulars. Drop by today and let them know you remember them."
+      ]
     }
   }
 }

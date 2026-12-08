@@ -683,7 +683,13 @@
         "Intrygujące miejsca mogą czaić się za każdym rogiem. Może by tak wyjść na spacer i odkryć kilka z nich?",
         "Medytacja może przybierać różne formy. Zachwyt nad pięknym widokiem, siedząc na ławeczce to jedna z nich.",
         "Po co siedzieć w domu, skoro można posiedzieć na świeżym powietrzu?",
-        "Twoje ulubione miejsca mogą kryć wiele historii. Każdy przechodzień mógł zostawić tam coś po sobie. Pora to odkryć!"
+        "Twoje ulubione miejsca mogą kryć wiele historii. Każdy przechodzień mógł zostawić tam coś po sobie. Pora to odkryć!",
+        "Najlepsze pomysły przychodzą zwykle wtedy, gdy nigdzie się nie spieszymy. Poszukaj miejsca, w którym warto na nie poczekać.",
+        "Nawet zwykła ławka potrafi być punktem widokowym, jeśli usiądziesz na niej z właściwym nastawieniem. Sprawdź, co kryje się w twojej okolicy!",
+        "Spacer to nie tylko dotarcie do celu. Czasem celem jest sama chwila odpoczynku po drodze. Może czas na przystanek?",
+        "Za oknem pewnie dzieje się więcej, niż się wydaje. Wyjdź, usiądź i przekonaj się, co umyka ci na co dzień.",
+        "Każda ławeczka widziała już niejeden wschód i zachód słońca. Pora, żeby zobaczyć to z jej perspektywy!",
+        "Każdy dzień z aplikacją to okazja, by odkryć miejsce, które warto zapamiętać. Co dziś znajdziesz?"
       ]
     },
     "message": {
@@ -691,12 +697,21 @@
       "bodies": [
         "Każdy może postrzegać świat inaczej. Usiądź i opisz, co widzisz, pozwól dostrzec to innym.",
         "Może nigdy się nie spotkacie, ale możecie przekazać sobie coś cennego. Usiądź i zostaw wiadomość dla tych, co przyjdą po nas.",
-        "Scrollowanie w nieskończoność nie wniesie za wiele. Zamiast tego możesz skorzystać z telefonu, by przekazać innym, co myślisz! Kto wie, może twoja wiadomość zmieni czyjś dzień?"
+        "Scrollowanie w nieskończoność nie wniesie za wiele. Zamiast tego możesz skorzystać z telefonu, by przekazać innym, co myślisz! Kto wie, może twoja wiadomość zmieni czyjś dzień?",
+        "Ktoś kiedyś usiądzie dokładnie tam, gdzie ty siedzisz dziś. Co można by tej osobie przekazać?",
+        "Twoje spostrzeżenia mogą być dla kogoś odkryciem. Opisz miejsce tak, jak je widzisz, i pomóż innym je pokochać.",
+        "Ekspresja siebie jest ważna! Nie duś w sobie tego, co masz do przekazania innym."
       ]
     },
     "streak": {
       "title": "Twoja seria",
-      "body": "Dawno się nie widzieliśmy! Nie zapominaj o codziennym logowaniu, by utrzymać serię!"
+      "bodies": [
+        "Dawno się nie widzieliśmy! Nie zapominaj o codziennym logowaniu, by utrzymać serię!",
+        "Twoja seria czeka na ciebie! Zaloguj się dziś, zanim ławeczka zdąży zatęsknić.",
+        "Twoja seria rośnie z każdym dniem, a ty razem z nią. Zaloguj się i dołóż kolejny punkt!",
+        "Nawet jeśli dziś nie dasz rady wyjść na spacer, możesz zajrzeć, co nowego pojawiło się w okolicy. Seria sama się nie utrzyma!",
+        "Ławeczki lubią stałych bywalców. Wpadnij dziś, niech wiedzą, że o nich pamiętasz."
+      ]
     }
   }
 }

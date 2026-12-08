@@ -23,27 +23,49 @@ function isExpoGo(): boolean {
   return Constants.executionEnvironment === 'storeClient' || Constants.appOwnership === 'expo';
 }
 
+function deviceTimeZone(): string {
+  try {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (zone) return zone;
+  } catch {
+    // The device did not expose a timezone name.
+  }
+  return 'Europe/Warsaw';
+}
+
 async function saveToken(
   userId: string,
   provider: PushProvider,
   token: string,
   locale: string
 ): Promise<void> {
-  const { error } = await supabase.from('user_push_tokens').upsert(
-    {
-      user_id: userId,
-      provider,
-      token,
-      platform: Platform.OS,
-      locale,
-      enabled: true,
-      updated_at: new Date().toISOString(),
-    } as never,
-    { onConflict: 'user_id,provider,token' }
-  );
+  const row = {
+    user_id: userId,
+    provider,
+    token,
+    platform: Platform.OS,
+    locale,
+    time_zone: deviceTimeZone(),
+    enabled: true,
+    updated_at: new Date().toISOString(),
+  };
+  const saved = await supabase.from('user_push_tokens').upsert(row as never, {
+    onConflict: 'user_id,provider,token',
+  });
 
-  if (error) {
-    console.warn('Push token was not saved.', error.message);
+  if (!saved.error) return;
+
+  if (!saved.error.message.includes('time_zone')) {
+    console.warn('Push token was not saved.', saved.error.message);
+    return;
+  }
+
+  const { time_zone: _timeZone, ...withoutZone } = row;
+  const retry = await supabase.from('user_push_tokens').upsert(withoutZone as never, {
+    onConflict: 'user_id,provider,token',
+  });
+  if (retry.error) {
+    console.warn('Push token was not saved.', retry.error.message);
   }
 }
 
