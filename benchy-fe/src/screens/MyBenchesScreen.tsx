@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -18,6 +18,9 @@ import { BenchTypeIcon } from '../components/common/BenchTypeIcon';
 import supabase from '../lib/supabase';
 import { Bench } from '../types/database';
 import { useThemedStyles } from '../hooks/useThemedStyles';
+import { readCachedBenches, rememberBenches } from '../lib/benchCache';
+import { useReloadWhenOnline } from '../hooks/useOnline';
+import { OfflineDataBanner } from '../components/common/OfflineDataBanner';
 
 const MyBenchesScreen = () => {
   const navigation = useNavigation<any>();
@@ -25,15 +28,52 @@ const MyBenchesScreen = () => {
   const [benches, setBenches] = useState<Bench[]>([]);
   const [filteredBenches, setFilteredBenches] = useState<Bench[]>([]);
   const [loading, setLoading] = useState(false);
+  const [showingCache, setShowingCache] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const { t } = useTranslation();
   const { screen: screenStyles, theme } = useThemedStyles();
 
+  const loadBenches = useCallback(async () => {
+    if (!user) {
+      setBenches([]);
+      setFilteredBenches([]);
+      setShowingCache(false);
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const { data, error } = await supabase
+        .from('benches')
+        .select('*, bench_type:bench_type_id(id, name, icon, created_at)')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+
+      const rows = data || [];
+      setBenches(rows);
+      setFilteredBenches(rows);
+      setShowingCache(false);
+      await rememberBenches(rows);
+    } catch (error) {
+      console.error('Error loading my benches:', error);
+      const cached = (await readCachedBenches()).filter((bench) => bench.user_id === user.id);
+      setBenches(cached as Bench[]);
+      setFilteredBenches(cached as Bench[]);
+      setShowingCache(cached.length > 0);
+    } finally {
+      setLoading(false);
+    }
+  }, [user]);
+
   useFocusEffect(
-    React.useCallback(() => {
+    useCallback(() => {
       loadBenches();
-    }, [user?.id])
+    }, [loadBenches])
   );
+
+  useReloadWhenOnline(loadBenches);
 
   useEffect(() => {
     if (!searchQuery.trim()) {
@@ -52,39 +92,6 @@ const MyBenchesScreen = () => {
     });
     setFilteredBenches(filtered);
   }, [benches, searchQuery]);
-
-  const loadBenches = async () => {
-    if (!user) {
-      setBenches([]);
-      setFilteredBenches([]);
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const { data, error } = await supabase
-        .from('benches')
-        .select('*, bench_type:bench_type_id(id, name, icon, created_at)')
-        .eq('user_id', user.id)
-        .order('created_at', { ascending: false });
-
-      if (error) {
-        console.error('Error loading my benches:', error);
-        setBenches([]);
-        setFilteredBenches([]);
-        return;
-      }
-
-      setBenches(data || []);
-      setFilteredBenches(data || []);
-    } catch (error) {
-      console.error('Error loading my benches:', error);
-      setBenches([]);
-      setFilteredBenches([]);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const clearSearch = () => {
     setSearchQuery('');
@@ -196,6 +203,7 @@ const MyBenchesScreen = () => {
       <StatusBar barStyle="dark-content" />
       <View style={screenStyles.benchListContainer}>
         {renderSearchBar()}
+        {showingCache && <OfflineDataBanner />}
         <FlatList
           data={filteredBenches}
           renderItem={renderBenchItem}

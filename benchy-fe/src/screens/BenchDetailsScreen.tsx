@@ -20,6 +20,9 @@ import supabase from '../lib/supabase';
 import { reverseGeocode, formatCityForDisplay } from '../lib/geocoding';
 import { Database } from '../types/database';
 import { useThemedStyles } from '../hooks/useThemedStyles';
+import { readCachedBenches, rememberBenches } from '../lib/benchCache';
+import { useOnline } from '../hooks/useOnline';
+import { OfflineDataBanner } from '../components/common/OfflineDataBanner';
 
 type Bench = Database['public']['Tables']['benches']['Row'];
 
@@ -38,12 +41,14 @@ const BenchDetailsScreen = ({ route }: any) => {
   const [locationLabel, setLocationLabel] = useState<string | null>(null);
   const [benchTypeName, setBenchTypeName] = useState<string | null>(null);
   const [benchTypeEmoji, setBenchTypeEmoji] = useState<string>('🪑');
+  const [showingCache, setShowingCache] = useState(false);
+  const online = useOnline();
 
   useEffect(() => {
     loadBenchDetails();
     loadRarities();
     loadFavorite();
-  }, [benchId, user?.id]);
+  }, [benchId, user?.id, online]);
 
   const loadRarities = async () => {
     try {
@@ -73,18 +78,32 @@ const BenchDetailsScreen = ({ route }: any) => {
 
       if (benchError) {
         console.error('Error loading bench:', benchError);
+        const cached = (await readCachedBenches()).find((item) => item.id === benchId);
+        if (cached) {
+          setBench(cached as Bench);
+          setShowingCache(true);
+          return;
+        }
         Alert.alert(t('common.error'), t('errors.failedToLoadBench'));
         return;
       }
 
       const typedBench = benchData as Bench;
       setBench(typedBench);
+      setShowingCache(false);
+      await rememberBenches([typedBench]);
       await Promise.all([
         loadLocation(typedBench.latitude, typedBench.longitude),
         loadBenchTypeIcon(typedBench.bench_type_id),
       ]);
     } catch (error) {
       console.error('Error loading bench details:', error);
+      const cached = (await readCachedBenches()).find((item) => item.id === benchId);
+      if (cached) {
+        setBench(cached as Bench);
+        setShowingCache(true);
+        return;
+      }
       Alert.alert(t('common.error'), t('errors.failedToLoadData'));
     }
   };
@@ -256,6 +275,7 @@ const BenchDetailsScreen = ({ route }: any) => {
 
   return (
     <ScrollView style={screenStyles.benchDetailsContainer} contentContainerStyle={screenStyles.benchDetailsScrollContent}>
+      {showingCache && <OfflineDataBanner />}
       <View style={screenStyles.benchDetailsMiniMapCard}>
         <MapView
           style={screenStyles.benchDetailsMiniMap}

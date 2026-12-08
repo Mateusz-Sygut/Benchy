@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -17,6 +17,9 @@ import { BenchTypeIcon } from '../components/common/BenchTypeIcon';
 import supabase from '../lib/supabase';
 import { Bench } from '../types/database';
 import { useThemedStyles } from '../hooks/useThemedStyles';
+import { readCachedBenches, rememberBenches } from '../lib/benchCache';
+import { useReloadWhenOnline } from '../hooks/useOnline';
+import { OfflineDataBanner } from '../components/common/OfflineDataBanner';
 
 const FavoritesScreen = () => {
   const navigation = useNavigation<any>();
@@ -24,15 +27,56 @@ const FavoritesScreen = () => {
   const [benches, setBenches] = useState<Bench[]>([]);
   const [filteredBenches, setFilteredBenches] = useState<Bench[]>([]);
   const [loading, setLoading] = useState(false);
+  const [showingCache, setShowingCache] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const { t } = useTranslation();
   const { screen: screenStyles, theme } = useThemedStyles();
 
+  const loadFavorites = useCallback(async () => {
+    if (!user) {
+      setBenches([]);
+      setFilteredBenches([]);
+      setShowingCache(false);
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const { data, error } = await supabase
+        .from('favorites')
+        .select('created_at, benches(*, bench_type:bench_type_id(id, name, icon, created_at))')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+
+      const favoriteBenches = (data ?? [])
+        .map((row: { benches: Bench | null }) => row.benches)
+        .filter((bench): bench is Bench => bench != null)
+        .map((bench) => ({ ...bench, is_favorite: true }));
+
+      setBenches(favoriteBenches);
+      setFilteredBenches(favoriteBenches);
+      setShowingCache(false);
+      await rememberBenches(favoriteBenches);
+    } catch (error) {
+      console.error('Error loading favorites:', error);
+      const cached = (await readCachedBenches()).filter((bench) => bench.is_favorite);
+      setBenches(cached as Bench[]);
+      setFilteredBenches(cached as Bench[]);
+      setShowingCache(cached.length > 0);
+    } finally {
+      setLoading(false);
+    }
+  }, [user]);
+
   useFocusEffect(
-    React.useCallback(() => {
+    useCallback(() => {
       loadFavorites();
-    }, [user?.id])
+    }, [loadFavorites])
   );
+
+  useReloadWhenOnline(loadFavorites);
 
   useEffect(() => {
     if (!searchQuery.trim()) {
@@ -50,43 +94,6 @@ const FavoritesScreen = () => {
     );
     setFilteredBenches(filtered);
   }, [benches, searchQuery]);
-
-  const loadFavorites = async () => {
-    if (!user) {
-      setBenches([]);
-      setFilteredBenches([]);
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const { data, error } = await supabase
-        .from('favorites')
-        .select('created_at, benches(*, bench_type:bench_type_id(id, name, icon, created_at))')
-        .eq('user_id', user.id)
-        .order('created_at', { ascending: false });
-
-      if (error) {
-        console.error('Error loading favorites:', error);
-        setBenches([]);
-        setFilteredBenches([]);
-        return;
-      }
-
-      const favoriteBenches = (data ?? [])
-        .map((row: { benches: Bench | null }) => row.benches)
-        .filter((bench): bench is Bench => bench != null);
-
-      setBenches(favoriteBenches);
-      setFilteredBenches(favoriteBenches);
-    } catch (error) {
-      console.error('Error loading favorites:', error);
-      setBenches([]);
-      setFilteredBenches([]);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const clearSearch = () => {
     setSearchQuery('');
@@ -184,6 +191,7 @@ const FavoritesScreen = () => {
       <StatusBar barStyle="dark-content" />
       <View style={screenStyles.benchListContainer}>
         {renderSearchBar()}
+        {showingCache && <OfflineDataBanner />}
         <FlatList
           data={filteredBenches}
           renderItem={renderBenchItem}

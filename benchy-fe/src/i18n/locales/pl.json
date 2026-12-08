@@ -592,6 +592,9 @@
     "mapCta": "Bądź pierwszym Odkrywcą – dodaj ławkę!",
     "addFirstBenchCta": "Dodaj pierwszą ławkę"
   },
+  "offline": {
+    "cached": "Brak sieci – pokazujemy zapisane dane"
+  },
   "tips": {
     "title": "Tip",
     "panelTitle": "Tip ŁawAppki",

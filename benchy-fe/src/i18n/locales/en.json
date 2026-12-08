@@ -654,6 +654,9 @@
     "mapCta": "Be the first Explorer – add a bench!",
     "addFirstBenchCta": "Add first bench"
   },
+  "offline": {
+    "cached": "No network – showing saved data"
+  },
   "tips": {
     "title": "Tip",
     "panelTitle": "Benchy tip",

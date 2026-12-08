@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -17,21 +17,51 @@ import { BenchTypeIcon } from '../components/common/BenchTypeIcon';
 import supabase from '../lib/supabase';
 import { Bench } from '../types/database';
 import { useThemedStyles } from '../hooks/useThemedStyles';
+import { readCachedBenches, rememberBenches } from '../lib/benchCache';
+import { useReloadWhenOnline } from '../hooks/useOnline';
+import { OfflineDataBanner } from '../components/common/OfflineDataBanner';
 
 const BenchListScreen = () => {
   const navigation = useNavigation<any>();
   const [benches, setBenches] = useState<Bench[]>([]);
   const [filteredBenches, setFilteredBenches] = useState<Bench[]>([]);
   const [loading, setLoading] = useState(false);
+  const [showingCache, setShowingCache] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const { t } = useTranslation();
   const { screen: screenStyles, theme } = useThemedStyles();
 
+  const loadBenches = useCallback(async () => {
+    setLoading(true);
+    try {
+      const { data, error } = await supabase
+        .from('benches')
+        .select('*, bench_type:bench_type_id(id, name, icon, created_at)')
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+
+      const rows = data || [];
+      setBenches(rows);
+      setShowingCache(false);
+      await rememberBenches(rows);
+    } catch (error) {
+      console.error('Error loading benches:', error);
+      const cached = await readCachedBenches();
+      setBenches(cached as Bench[]);
+      setShowingCache(cached.length > 0);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
   useFocusEffect(
-    React.useCallback(() => {
+    useCallback(() => {
       loadBenches();
-    }, [])
+    }, [loadBenches])
   );
+
+  useReloadWhenOnline(loadBenches);
 
   useEffect(() => {
     if (!searchQuery.trim()) {
@@ -50,29 +80,6 @@ const BenchListScreen = () => {
     });
     setFilteredBenches(filtered);
   }, [benches, searchQuery]);
-
-  const loadBenches = async () => {
-    setLoading(true);
-    try {
-      const { data, error } = await supabase
-        .from('benches')
-        .select('*, bench_type:bench_type_id(id, name, icon, created_at)')
-        .order('created_at', { ascending: false });
-
-      if (error) {
-        console.error('Error loading benches:', error);
-        setBenches([]);
-        return;
-      }
-
-      setBenches(data || []);
-    } catch (error) {
-      console.error('Error loading benches:', error);
-      setBenches([]);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const clearSearch = () => {
     setSearchQuery('');
@@ -191,6 +198,7 @@ const BenchListScreen = () => {
       <StatusBar barStyle="dark-content" />
       <View style={screenStyles.benchListContainer}>
         {renderSearchBar()}
+        {showingCache && <OfflineDataBanner />}
         <FlatList
           data={filteredBenches}
           renderItem={renderBenchItem}

@@ -1,4 +1,4 @@
-import React, { useState, useRef, forwardRef, useImperativeHandle } from 'react';
+import React, { useState, useRef, forwardRef, useImperativeHandle, useCallback } from 'react';
 import { View, Text, TouchableOpacity, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
@@ -10,6 +10,9 @@ import { ExtendedBench } from '../types/database';
 import MapView from 'react-native-maps';
 import * as Location from 'expo-location';
 import { useThemedStyles } from '../hooks/useThemedStyles';
+import { rememberBenches, readCachedBenches } from '../lib/benchCache';
+import { useReloadWhenOnline } from '../hooks/useOnline';
+import { OfflineDataBanner } from '../components/common/OfflineDataBanner';
 
 export interface MapScreenRef {
   focusOnBench: (bench: ExtendedBench) => void;
@@ -19,17 +22,68 @@ const MapScreen = forwardRef<MapScreenRef>((_, ref) => {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const [benches, setBenches] = useState<ExtendedBench[]>([]);
+  const [showingCache, setShowingCache] = useState(false);
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
   const mapRef = useRef<MapView>(null);
   const { t } = useTranslation();
   const { user } = useAuth();
   const { screen: screenStyles, theme } = useThemedStyles();
 
+  const loadBenches = useCallback(async () => {
+    try {
+      const { data, error } = await supabase
+        .from('benches')
+        .select(`
+          *,
+          rarity:rarity_id(id, name, level, color, description, created_at),
+          bench_type:bench_type_id(id, name, icon, created_at),
+          location:location_id(id, name, icon, created_at)
+        `)
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        throw error;
+      }
+
+      let favoritesSet = new Set<string>();
+      if (user) {
+        const { data: favoritesData, error: favoritesError } = await supabase
+          .from('favorites')
+          .select('bench_id')
+          .eq('user_id', user.id);
+
+        if (!favoritesError && favoritesData) {
+          favoritesSet = new Set(favoritesData.map((f: any) => f.bench_id));
+        }
+      }
+
+      const convertedBenches = (data || []).map((bench: any) => ({
+        ...bench,
+        description: bench.description || undefined,
+        rarity: bench.rarity,
+        bench_type: bench.bench_type,
+        location: bench.location,
+        tags: bench.tags || [],
+        is_favorite: favoritesSet.has(bench.id),
+      }));
+      setBenches(convertedBenches);
+      setShowingCache(false);
+      await rememberBenches(convertedBenches);
+    } catch (error) {
+      console.error('Error loading benches:', error);
+      const cached = await readCachedBenches();
+      setBenches(cached as ExtendedBench[]);
+      setShowingCache(cached.length > 0);
+    }
+  }, [user]);
+
   useFocusEffect(
-    React.useCallback(() => {
+    useCallback(() => {
       loadBenches();
-    }, [user?.id])
+    }, [loadBenches])
   );
+
+  useReloadWhenOnline(loadBenches);
 
   React.useEffect(() => {
     const focusBench = route.params?.focusBench;
@@ -65,50 +119,6 @@ const MapScreen = forwardRef<MapScreenRef>((_, ref) => {
   useImperativeHandle(ref, () => ({
     focusOnBench,
   }));
-
-  const loadBenches = async () => {
-    try {
-      const { data, error } = await supabase
-        .from('benches')
-        .select(`
-          *,
-          rarity:rarity_id(id, name, level, color, description, created_at),
-          bench_type:bench_type_id(id, name, icon, created_at),
-          location:location_id(id, name, icon, created_at)
-        `)
-        .order('created_at', { ascending: false });
-
-      if (error) {
-        console.error('Error loading benches:', error);
-        return;
-      }
-
-      let favoritesSet = new Set<string>();
-      if (user) {
-        const { data: favoritesData, error: favoritesError } = await supabase
-          .from('favorites')
-          .select('bench_id')
-          .eq('user_id', user.id);
-
-        if (!favoritesError && favoritesData) {
-          favoritesSet = new Set(favoritesData.map((f: any) => f.bench_id));
-        }
-      }
-
-      const convertedBenches = (data || []).map((bench: any) => ({
-        ...bench,
-        description: bench.description || undefined,
-        rarity: bench.rarity,
-        bench_type: bench.bench_type,
-        location: bench.location,
-        tags: bench.tags || [],
-        is_favorite: favoritesSet.has(bench.id),
-      }));
-      setBenches(convertedBenches);
-    } catch (error) {
-      console.error('Error loading benches:', error);
-    }
-  };
 
   const handleMarkerPress = (bench: ExtendedBench) => {
     navigation.navigate('BenchDetails', { benchId: bench.id });
@@ -186,6 +196,8 @@ const MapScreen = forwardRef<MapScreenRef>((_, ref) => {
             />
           </TouchableOpacity>
         </View>
+
+        {showingCache && <OfflineDataBanner floating />}
 
         {benches.length === 0 && (
           <TouchableOpacity

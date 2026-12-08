@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
@@ -8,6 +8,8 @@ import { useThemedStyles } from '../../hooks/useThemedStyles';
 import { ExtendedBench } from '../../types/database';
 import { distanceKm, formatDistanceKm } from '../../lib/geocoding';
 import supabase from '../../lib/supabase';
+import { readCachedBenches, rememberBenches } from '../../lib/benchCache';
+import { useReloadWhenOnline } from '../../hooks/useOnline';
 
 const TIP_KEYS = ['tips.addBench', 'tips.rarity', 'tips.explore', 'tips.favorites'] as const;
 const NEARBY_LIMIT = 10;
@@ -25,22 +27,11 @@ export const NearbyBenchesPanel: React.FC<NearbyBenchesPanelProps> = ({ onBenchP
   const navigation = useNavigation<any>();
   const [nearbyBenches, setNearbyBenches] = useState<NearbyBench[]>([]);
   const [loading, setLoading] = useState(false);
+  const [showingCache, setShowingCache] = useState(false);
   const [tipIndex, setTipIndex] = useState(0);
   const [sortedByLocation, setSortedByLocation] = useState(false);
 
-  useEffect(() => {
-    loadNearbyBenches();
-  }, []);
-
-  useEffect(() => {
-    if (nearbyBenches.length > 0) return;
-    const interval = setInterval(() => {
-      setTipIndex((i) => (i + 1) % TIP_KEYS.length);
-    }, 4000);
-    return () => clearInterval(interval);
-  }, [nearbyBenches.length]);
-
-  const loadNearbyBenches = async () => {
+  const loadNearbyBenches = useCallback(async () => {
     setLoading(true);
     try {
       const { data, error } = await supabase
@@ -53,69 +44,84 @@ export const NearbyBenchesPanel: React.FC<NearbyBenchesPanelProps> = ({ onBenchP
         `)
         .limit(NEARBY_FETCH_LIMIT);
 
-      if (error) {
-        console.error('Error loading nearby benches:', error);
-        return;
-      }
+      if (error) throw error;
 
-      const benches: NearbyBench[] = (data || []).map((bench) => ({
-        ...(bench as ExtendedBench),
-        is_favorite: false,
-      }));
-
-      let userCoords: { latitude: number; longitude: number } | null = null;
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status === 'granted') {
-        try {
-          const position = await Location.getCurrentPositionAsync({
-            accuracy: Location.Accuracy.Balanced,
-          });
-          userCoords = {
-            latitude: position.coords.latitude,
-            longitude: position.coords.longitude,
-          };
-        } catch {
-          const lastKnown = await Location.getLastKnownPositionAsync();
-          if (lastKnown) {
-            userCoords = {
-              latitude: lastKnown.coords.latitude,
-              longitude: lastKnown.coords.longitude,
-            };
-          }
-        }
-      }
-
-      if (userCoords) {
-        const withDistance = benches
-          .map((bench) => ({
-            ...bench,
-            distanceKm: distanceKm(userCoords!, {
-              latitude: bench.latitude,
-              longitude: bench.longitude,
-            }),
-          }))
-          .sort((a, b) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0))
-          .slice(0, NEARBY_LIMIT);
-
-        setNearbyBenches(withDistance);
-        setSortedByLocation(true);
-      } else {
-        const recent = [...benches]
-          .sort(
-            (a, b) =>
-              new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-          )
-          .slice(0, NEARBY_LIMIT);
-
-        setNearbyBenches(recent);
-        setSortedByLocation(false);
-      }
+      const benches: NearbyBench[] = (data || []).map((bench) => bench as NearbyBench);
+      await showNearby(benches, false);
+      await rememberBenches(benches);
     } catch (error) {
       console.error('Error loading nearby benches:', error);
+      const cached = (await readCachedBenches()) as NearbyBench[];
+      await showNearby(cached, true);
     } finally {
       setLoading(false);
     }
+  }, []);
+
+  const showNearby = async (benches: NearbyBench[], fromCache: boolean) => {
+    let userCoords: { latitude: number; longitude: number } | null = null;
+    const { status } = await Location.requestForegroundPermissionsAsync();
+    if (status === 'granted') {
+      try {
+        const position = await Location.getCurrentPositionAsync({
+          accuracy: Location.Accuracy.Balanced,
+        });
+        userCoords = {
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+        };
+      } catch {
+        const lastKnown = await Location.getLastKnownPositionAsync();
+        if (lastKnown) {
+          userCoords = {
+            latitude: lastKnown.coords.latitude,
+            longitude: lastKnown.coords.longitude,
+          };
+        }
+      }
+    }
+
+    if (userCoords) {
+      const withDistance = benches
+        .map((bench) => ({
+          ...bench,
+          distanceKm: distanceKm(userCoords!, {
+            latitude: bench.latitude,
+            longitude: bench.longitude,
+          }),
+        }))
+        .sort((a, b) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0))
+        .slice(0, NEARBY_LIMIT);
+
+      setNearbyBenches(withDistance);
+      setSortedByLocation(true);
+    } else {
+      const recent = [...benches]
+        .sort(
+          (a, b) =>
+            new Date(b.created_at ?? 0).getTime() - new Date(a.created_at ?? 0).getTime()
+        )
+        .slice(0, NEARBY_LIMIT);
+
+      setNearbyBenches(recent);
+      setSortedByLocation(false);
+    }
+    setShowingCache(fromCache && benches.length > 0);
   };
+
+  useEffect(() => {
+    loadNearbyBenches();
+  }, [loadNearbyBenches]);
+
+  useReloadWhenOnline(loadNearbyBenches);
+
+  useEffect(() => {
+    if (nearbyBenches.length > 0) return;
+    const interval = setInterval(() => {
+      setTipIndex((i) => (i + 1) % TIP_KEYS.length);
+    }, 4000);
+    return () => clearInterval(interval);
+  }, [nearbyBenches.length]);
 
   const handleBenchPress = (bench: ExtendedBench) => {
     if (onBenchPress) {
@@ -182,6 +188,11 @@ export const NearbyBenchesPanel: React.FC<NearbyBenchesPanelProps> = ({ onBenchP
         {!sortedByLocation && nearbyBenches.length > 0 && (
           <Text style={[panelStyles.emptyStateText, { marginBottom: 12, textAlign: 'center' }]}>
             {t('nearby.locationFallback')}
+          </Text>
+        )}
+        {showingCache && (
+          <Text style={[panelStyles.emptyStateText, { marginBottom: 12, textAlign: 'center' }]}>
+            {t('offline.cached')}
           </Text>
         )}
         {nearbyBenches.length === 0 ? (
